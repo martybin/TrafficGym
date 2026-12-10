@@ -6,6 +6,22 @@ All notable changes are documented here. Versions follow semantic versioning.
 
 ### Added
 
+- Phase 5 optional registered Gymnasium single-agent environment with normalized
+  Dict observations, boolean masks, and four discrete longitudinal actions.
+- Seeded resets, synchronous background traffic, integer action holding, actual
+  final snapshots, task termination, and external time-limit truncation.
+- Configurable progress/event/rate reward components, high-water progress credit,
+  legitimate-wait exemptions, and explicit reward terms in info.
+- Lazy human/RGB rendering, cached LiDAR rendering, standard-wrapper checks, and
+  a scripted API demonstration (not a learned policy or benchmark).
+- Phase 4 body-centered OBB/AABB/circle geometry, SAT contact detection, exact
+  translational sweeps, conservative rotational sweeps, and static obstacles.
+- Whole-body/swept off-road monitoring over a bounded-error polygonal road union,
+  open access portals, event-entry history, and optional report/pause responses.
+- Normalized ego-frame neighbor observations with masks and geometric LiDAR with
+  true/measured ranges, hit masks, configurable field of view, and seeded noise.
+- Optional safety/perception CLI modes and read-only debug overlays.
+- NumPy/Shapely numerical dependencies and Shapely development stubs.
 - Phase 3 length-weighted directed routing for all twelve distinct-arm trips.
 - Seeded traffic management, validated conservative spawn placement, configurable
   arrival rate/capacity, destination assignment, removal, and completed-trip records.
@@ -34,5 +50,5 @@ All notable changes are documented here. Versions follow semantic versioning.
 - CPU-compatible Linux/Windows CI for Python 3.12–3.14.
 - Development rules, phased roadmap, contribution guide, and environment report.
 
-Phases 0–2 were approved on 2026-12-10. Phase 3 awaits user review. No release has been
+Phases 0–4 were approved on 2026-12-10. Phase 5 awaits user review. No release has been
 published; the foundation version remains 0.0.1.

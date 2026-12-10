@@ -23,7 +23,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - uses: astral-sh/setup-uv@v6
       - name: Install locked development dependencies
-        run: uv sync --extra dev --extra render --locked --python ${{ matrix.python }}
+        run: uv sync --extra dev --extra render --extra env --locked --python ${{ matrix.python }}
       - name: Test headless package
         run: uv run --locked --python ${{ matrix.python }} pytest
       - name: Lint
@@ -31,7 +31,7 @@ jobs:
       - name: Check formatting
         run: uv run --locked --python ${{ matrix.python }} ruff format --check .
       - name: Check types
-        run: uv run --locked --python ${{ matrix.python }} mypy src tests
+        run: uv run --locked --python ${{ matrix.python }} mypy src tests scripts
 
   distribution:
     runs-on: ubuntu-latest
@@ -41,7 +41,7 @@ jobs:
         with:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@v6
-      - run: uv sync --extra dev --extra render --locked
+      - run: uv sync --extra dev --extra render --extra env --locked
       - name: Build source distribution and wheel
         run: uv run --locked python -m build
       - name: Install wheel into an isolated environment
@@ -60,3 +60,13 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           "${{ github.workspace }}/.wheel-test/bin/python" -I -c "from trafficgym.roads.roundabout import build_roundabout; from trafficgym.traffic.traffic_manager import TrafficManager; traffic = TrafficManager(build_roundabout()); traffic.step(); assert traffic.stats.active == 4"
+      - name: Exercise installed perception without display or GPU
+        working-directory: ${{ runner.temp }}
+        run: |
+          "${{ github.workspace }}/.wheel-test/bin/python" -I -c "from trafficgym.roads.surface import RoadSurface; from trafficgym.roads.roundabout import build_roundabout; from trafficgym.traffic.traffic_manager import TrafficManager; from trafficgym.vehicles.sensors import LidarSensor; scene=build_roundabout(); road=RoadSurface(scene); traffic=TrafficManager(scene); ego=next(iter(traffic.vehicles.values())); scan=LidarSensor().scan(ego,traffic.vehicles.values(),road); assert len(scan.ranges)==32"
+      - name: Install optional environment adapter
+        run: uv pip install --python .wheel-test/bin/python 'gymnasium>=1.4,<2'
+      - name: Validate installed headless Gymnasium environment
+        working-directory: ${{ runner.temp }}
+        run: |
+          "${{ github.workspace }}/.wheel-test/bin/python" -I -c "import gymnasium as gym; import trafficgym.environments; from gymnasium.utils.env_checker import check_env; env=gym.make('TrafficGym/Roundabout-v0'); check_env(env.unwrapped,skip_render_check=True); env.close()"

@@ -1,0 +1,14 @@
+---
+description: Commit completed and verified project changes before handoff
+alwaysApply: true
+---
+
+# Commit completed work
+
+Follow the standing local-commit authorization in AGENTS.md. After completing
+and verifying each coherent change, commit its code, tests, documentation, and
+configuration before handing work back. Use a descriptive English message, such
+as `feat: add single-agent environment validation`, and report the commit hash.
+Keep unrelated user edits, credentials, generated environments, and experiment
+artifacts out of the commit. Continue to require explicit phase approval before
+starting the next phase and explicit authorization for pushes or publication.

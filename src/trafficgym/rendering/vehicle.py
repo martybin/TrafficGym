@@ -12,11 +12,18 @@ BODY_COLOR = (66, 161, 225)
 class VehicleRenderer:
     """Read immutable snapshots; wheel graphics do not model tire forces."""
 
-    def draw(self, surface: pygame.Surface, vehicle: Vehicle, camera: Camera) -> None:
+    def draw(
+        self,
+        surface: pygame.Surface,
+        vehicle: Vehicle,
+        camera: Camera,
+        *,
+        color: tuple[int, int, int] = BODY_COLOR,
+    ) -> None:
         if surface.get_size() != (camera.width, camera.height):
             raise ValueError("Surface dimensions must match camera dimensions")
         corners = [camera.world_to_screen(point) for point in vehicle.body_corners()]
-        pygame.draw.polygon(surface, BODY_COLOR, corners)
+        pygame.draw.polygon(surface, color, corners)
         pygame.draw.lines(surface, (215, 235, 246), True, corners, 1)
         tangent = unit_vector(vehicle.state.heading)
         left = Vec2(-tangent.y, tangent.x)

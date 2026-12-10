@@ -9,11 +9,11 @@ Use English for code and repository documentation.
 Install Python 3.12 and uv, then run:
 
 ```bash
-uv sync --extra dev --extra render --locked
+uv sync --extra dev --extra render --extra env --locked
 uv run --locked pytest
 uv run --locked ruff check .
 uv run --locked ruff format --check .
-uv run --locked mypy src tests
+uv run --locked mypy src tests scripts
 uv run --locked python -m build
 ```
 
@@ -21,7 +21,7 @@ The build command creates a wheel and source distribution in `dist/`; it does no
 publish them. The CI workflow runs headless checks on Linux and Windows with
 Python 3.12–3.14, including offscreen rendering and the dummy video backend, then
 builds and installs the wheel on Linux. Core-only installation does not require
-Pygame; rendering tests are skipped if the render extra is absent.
+Pygame or Gymnasium; tests for either optional adapter skip if its extra is absent.
 
 When intentionally changing dependencies, update `pyproject.toml`, run
 `uv lock`, inspect the changes, and rerun checks. Do not update unrelated packages

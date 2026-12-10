@@ -1,8 +1,11 @@
 """A minimal single-vehicle fixed-step runner; no traffic or rendering dependency."""
 
+from __future__ import annotations
+
 import math
 from collections.abc import Callable
 from dataclasses import replace
+from typing import TYPE_CHECKING
 
 from trafficgym.core.clock import SimulationClock, SimulationConfig
 from trafficgym.core.geometry import finite
@@ -10,6 +13,9 @@ from trafficgym.vehicles.controller import LanePath
 from trafficgym.vehicles.dynamics import bicycle_step
 from trafficgym.vehicles.state import VehicleControl, VehicleState
 from trafficgym.vehicles.vehicle import Vehicle
+
+if TYPE_CHECKING:
+    from trafficgym.core.safety import SafetyMonitor
 
 type ControlSource = VehicleControl | Callable[[Vehicle], VehicleControl]
 
@@ -23,11 +29,13 @@ class VehicleSimulation:
         config: SimulationConfig | None = None,
         *,
         path: LanePath | None = None,
+        monitor: SafetyMonitor | None = None,
     ) -> None:
         self._initial = vehicle
         self._vehicle = vehicle
         self.clock = SimulationClock(config)
         self.path = path
+        self.monitor = monitor
         self._accumulator = 0.0
 
     @property
@@ -39,6 +47,8 @@ class VehicleSimulation:
         self._vehicle = self._initial
         self.clock = SimulationClock(self.clock.config)
         self._accumulator = 0.0
+        if self.monitor is not None:
+            self.monitor.reset()
 
     def step(self, control: VehicleControl, *, force: bool = False) -> VehicleState:
         """Apply one physical control for one fixed step, or leave paused state intact."""
@@ -49,8 +59,15 @@ class VehicleSimulation:
         if self.path is not None:
             lane = self.path.lanes[self.path.project(state.position).lane_index].lane_id
         updated = replace(self.vehicle, state=state, current_lane=lane)
+        previous = self.vehicle
         self.clock.tick(force=force)
         self._vehicle = updated
+        if self.monitor is not None:
+            report = self.monitor.inspect(
+                {previous.vehicle_id: previous}, {updated.vehicle_id: updated}, time=self.clock.time
+            )
+            if self.monitor.config.response == "pause" and report.affected_ids:
+                self.clock.pause()
         return state
 
     def advance(self, elapsed: float, control: ControlSource) -> int:
@@ -73,10 +90,16 @@ class VehicleSimulation:
             if total >= remaining * self.clock.config.dt
             else min(math.floor((total + 1e-12) / self.clock.config.dt), remaining)
         )
+        start_step = self.clock.steps
         for _ in range(count):
             action = control(self.vehicle) if callable(control) else control
             self.step(action)
+            if self.clock.paused:
+                break
+        performed = self.clock.steps - start_step
         self._accumulator = (
-            0.0 if self.clock.finished else max(0.0, total - count * self.clock.config.dt)
+            0.0
+            if self.clock.finished or self.clock.paused
+            else max(0.0, total - performed * self.clock.config.dt)
         )
-        return count
+        return performed

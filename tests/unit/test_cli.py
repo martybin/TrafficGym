@@ -60,3 +60,24 @@ def test_invalid_traffic_arguments(arguments: list[str]) -> None:
     with pytest.raises(SystemExit) as error:
         main(["demo", "--traffic", "--headless", *arguments])
     assert error.value.code == 2
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        ["--lidar-rays", "0"],
+        ["--lidar-range", "nan"],
+        ["--lidar-fov", "0"],
+        ["--lidar-fov", "361"],
+        ["--lidar-noise", "-1"],
+    ],
+)
+def test_invalid_perception_arguments(arguments: list[str]) -> None:
+    with pytest.raises(SystemExit) as error:
+        main(["demo", "--traffic", "--sensors", "--headless", *arguments])
+    assert error.value.code == 2
+
+
+def test_sensor_overlay_requires_a_vehicle() -> None:
+    with pytest.raises(SystemExit):
+        main(["demo", "--sensors", "--headless"])

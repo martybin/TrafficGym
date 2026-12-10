@@ -30,7 +30,7 @@ class SimulationConfig:
 
     @property
     def steps_per_action(self) -> int:
-        """Frequency-ratio contract for future policy adapters."""
+        """Integer action hold used by environment adapters."""
         return self.physics_frequency // self.policy_frequency
 
     @property

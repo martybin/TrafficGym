@@ -1,11 +1,13 @@
 """Seeded, synchronous multi-vehicle traffic over the custom geometry and dynamics."""
 
+from __future__ import annotations
+
 import math
 import random
 from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from types import MappingProxyType
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
 
 from trafficgym.core.clock import SimulationClock, SimulationConfig
 from trafficgym.core.geometry import finite, unit_vector
@@ -18,6 +20,9 @@ from trafficgym.vehicles.controller import LanePath, PurePursuitController
 from trafficgym.vehicles.dynamics import bicycle_step
 from trafficgym.vehicles.state import VehicleControl
 from trafficgym.vehicles.vehicle import Vehicle, VehicleConfig
+
+if TYPE_CHECKING:
+    from trafficgym.core.safety import SafetyMonitor
 
 type DriverKind = Literal["rule-based", "random"]
 
@@ -105,6 +110,7 @@ class TrafficManager:
         *,
         vehicle_config: VehicleConfig | None = None,
         driver_config: DriverConfig | None = None,
+        monitor: SafetyMonitor | None = None,
     ) -> None:
         self.scene = scene
         self.config = config or TrafficConfig()
@@ -113,6 +119,7 @@ class TrafficManager:
             raise ValueError("spawn_rate cannot exceed one arrival per physics tick")
         self.vehicle_config = vehicle_config or VehicleConfig()
         self.driver_config = driver_config or DriverConfig()
+        self.monitor = monitor
         self._route_rng = random.Random(self.config.seed)
         self._kind_rng = random.Random(f"driver-kinds:{self.config.seed}")
         self._participants: dict[str, Participant] = {}
@@ -120,6 +127,7 @@ class TrafficManager:
         self._random_rngs: dict[str, random.Random] = {}
         self._random_actions: dict[str, float] = {}
         self._trips: list[TripRecord] = []
+        self._last_completed: dict[str, Vehicle] = {}
         self._spawned = 0
         self._blocked = 0
         self._removed = 0
@@ -145,6 +153,11 @@ class TrafficManager:
     @property
     def completed_trips(self) -> tuple[TripRecord, ...]:
         return tuple(self._trips)
+
+    @property
+    def last_completed_vehicles(self) -> Mapping[str, Vehicle]:
+        """Final snapshots for trips completed in the most recent physics tick."""
+        return MappingProxyType(self._last_completed)
 
     @property
     def stats(self) -> TrafficStats:
@@ -175,8 +188,12 @@ class TrafficManager:
             longitudinal=longitudinal,
             velocity=velocity,
         )
-        if len(self._participants) >= self.config.max_vehicles or not spawn_is_clear(
-            vehicle, self.vehicles.values(), clearance=self.config.spawn_clearance
+        if (
+            len(self._participants) >= self.config.max_vehicles
+            or not spawn_is_clear(
+                vehicle, self.vehicles.values(), clearance=self.config.spawn_clearance
+            )
+            or (self.monitor is not None and not self.monitor.spawn_is_clear(vehicle))
         ):
             self._blocked += 1
             return None
@@ -219,6 +236,8 @@ class TrafficManager:
 
     def reset(self) -> None:
         """Recreate initial population and all RNG streams for deterministic replay."""
+        if self.monitor is not None:
+            self.monitor.reset()
         TrafficManager.__init__(
             self,
             self.scene,
@@ -226,6 +245,7 @@ class TrafficManager:
             self.clock.config,
             vehicle_config=self.vehicle_config,
             driver_config=self.driver_config,
+            monitor=self.monitor,
         )
 
     def leading_vehicle(
@@ -293,10 +313,18 @@ class TrafficManager:
         steering = self._controllers[vehicle.vehicle_id].steering(vehicle.state, vehicle.config)
         return VehicleControl(acceleration, steering)
 
-    def step(self, *, force: bool = False) -> Mapping[str, Vehicle]:
+    def step(
+        self, controls: Mapping[str, VehicleControl] | None = None, *, force: bool = False
+    ) -> Mapping[str, Vehicle]:
         """Decide, integrate, commit together, remove completed trips, then spawn."""
+        overrides = dict(controls or {})
+        if overrides.keys() - self._participants.keys():
+            raise KeyError("Control overrides must name active vehicles")
+        if any(not isinstance(control, VehicleControl) for control in overrides.values()):
+            raise TypeError("Overrides must be physical VehicleControl values")
         if self.clock.finished or (self.clock.paused and not force):
             return self.vehicles
+        self._last_completed = {}
         period = max(
             1, round(self.driver_config.random_action_period * self.clock.config.physics_frequency)
         )
@@ -308,7 +336,7 @@ class TrafficManager:
                 )
         snapshot = dict(self._participants)
         actions = {
-            key: self.control_for(participant, snapshot)
+            key: overrides[key] if key in overrides else self.control_for(participant, snapshot)
             for key, participant in sorted(snapshot.items())
         }
         updated: dict[str, Participant] = {}
@@ -336,6 +364,14 @@ class TrafficManager:
             )
         self._participants = updated
         self.clock.tick(force=force)
+        if self.monitor is not None:
+            report = self.monitor.inspect(
+                {key: value.vehicle for key, value in snapshot.items()},
+                self.vehicles,
+                time=self.clock.time,
+            )
+            if self.monitor.config.response == "pause" and report.affected_ids:
+                self.clock.pause()
         for key, participant in tuple(updated.items()):
             last = participant.path.lanes[-1]
             tangent = unit_vector(last.heading(last.length))
@@ -343,6 +379,7 @@ class TrafficManager:
                 (corner - last.end).dot(tangent) for corner in participant.vehicle.body_corners()
             )
             if participant.vehicle.current_lane == last.lane_id and body_clearance >= 0:
+                self._last_completed[key] = participant.vehicle
                 self._trips.append(
                     TripRecord(
                         key,
@@ -382,9 +419,15 @@ class TrafficManager:
             if total >= remaining * self.clock.config.dt
             else min(math.floor((total + 1e-12) / self.clock.config.dt), remaining)
         )
+        start_step = self.clock.steps
         for _ in range(count):
             self.step()
+            if self.clock.paused:
+                break
+        performed = self.clock.steps - start_step
         self._accumulator = (
-            0.0 if self.clock.finished else max(0.0, total - count * self.clock.config.dt)
+            0.0
+            if self.clock.finished or self.clock.paused
+            else max(0.0, total - performed * self.clock.config.dt)
         )
-        return count
+        return performed

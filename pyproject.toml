@@ -20,15 +20,17 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
 ]
-dependencies = []
+dependencies = ["numpy>=2.3,<3", "shapely>=2.2,<3"]
 
 [project.optional-dependencies]
+env = ["gymnasium>=1.4,<2"]
 render = ["pygame-ce>=2.5.8,<3"]
 dev = [
     "build>=1.2,<2",
     "mypy>=1.15,<2",
     "pytest>=8.3,<10",
     "ruff>=0.11,<1",
+    "types-shapely>=2.1,<3",
 ]
 
 [project.scripts]
@@ -46,6 +48,7 @@ include = [
     "/src",
     "/tests",
     "/docs",
+    "/scripts",
     "/.github",
     "/.python-version",
     "/AGENTS.md",
@@ -73,4 +76,4 @@ select = ["E", "F", "I", "B", "UP"]
 [tool.mypy]
 python_version = "3.12"
 strict = true
-files = ["src", "tests"]
+files = ["src", "tests", "scripts"]

@@ -3,23 +3,23 @@
 An open-source, modular, and research-oriented autonomous driving simulation
 framework for single-agent and multi-agent reinforcement learning.
 
-**Status:** Phases 0–2 are approved. Phase 3 adds seeded multi-vehicle traffic,
-shortest routes, validated spawning, rule-based/random drivers, car following,
-entry yielding, and trip tracking, and awaits approval. Collision detection,
-sensor APIs, environments, and learning algorithms are not implemented.
+**Status:** Phases 0–4 are approved. Phase 5 adds an optional single-agent
+Gymnasium environment with observations, actions, rewards, and episode handling,
+and awaits approval. Learning algorithms and baseline benchmarking are not implemented.
 See [ROADMAP.md](ROADMAP.md).
 
 ## Requirements
 
 - Python 3.12 or newer (CI targets 3.12, 3.13, and 3.14).
 - [uv](https://docs.astral.sh/uv/) for the reproducible development workflow.
-- Core geometry has no third-party runtime dependencies. No GPU is required.
+- Numerical road-union/perception code uses NumPy and Shapely. No GPU is required.
 - Rendering uses the optional `render` extra (pygame-ce, imported as `pygame`).
+- The single-agent adapter uses the optional `env` extra (Gymnasium).
 
 ## Quick start
 
 ```bash
-uv sync --extra dev --extra render --locked
+uv sync --extra dev --extra render --extra env --locked
 uv run --locked python -c "import trafficgym; print(trafficgym.__version__)"
 uv run --locked trafficgym demo --scenario roundabout
 ```
@@ -32,7 +32,7 @@ uv run --locked trafficgym demo --headless --centerlines --road-length 45
 uv run --locked pytest
 uv run --locked ruff check .
 uv run --locked ruff format --check .
-uv run --locked mypy src tests
+uv run --locked mypy src tests scripts
 ```
 
 ## Drive a vehicle
@@ -55,7 +55,7 @@ learned. Headless `--steps` selects an exact number of physics ticks (bounded by
 the horizon); `--frames` only repeats drawing. Without `--vehicle` or `--traffic`, the Phase 1
 static geometry demo is preserved. Use `--physics-frequency`, `--policy-frequency`,
 and `--duration` to configure the clock. The default horizon is 120 simulated
-seconds. This is a simulation limit, not a Gymnasium episode API.
+seconds. The Gymnasium adapter below uses the same fixed-step clock.
 
 ## Traffic and routing
 
@@ -86,6 +86,34 @@ traveled distance. Vehicles active at the horizon remain active and are not
 counted as completed trips. See [traffic mathematics](docs/traffic.md) and
 [actual Phase 3 checks](docs/phase-3-verification.md).
 
+## Collision detection and perception
+
+```bash
+uv sync --extra dev --extra render --extra env --locked
+uv run --locked trafficgym demo --traffic --sensors --road-length 40
+uv run --locked trafficgym demo --vehicle manual --sensors
+uv run --locked trafficgym demo --traffic --safety --collision-response pause
+uv run --locked trafficgym demo --traffic --sensors --headless --steps 600 --output artifacts/sensors.png
+```
+
+Monitoring is opt-in with `--safety`, `--sensors`, or the pause response. Previous
+defaults and driver behavior are preserved. SAT detects touching/overlapping
+bodies; continuous translation checks avoid between-tick tunneling. Rotational
+enclosures are conservative and may report potential contacts. Whole-body road
+coverage uses a lane union with 2 mm circular tessellation error and 5 mm coverage
+tolerance. Finite access portals prevent false end-of-road curbs during trips.
+
+`--sensors` selects the first active vehicle by ID. Green rays/yellow dots show
+actual geometric intersections; orange dots show noisy measurements when noise
+is enabled. Magenta/orange body outlines indicate current road/contact warnings.
+Options include `--lidar-rays 32`, `--lidar-range 50`, `--lidar-fov 360`, and
+`--lidar-noise 0.1` (meters). Missing neighbors and no-hit rays have explicit masks.
+
+`report` records diagnostics without changing motion; `pause` freezes the clock
+after a reported tick. Neither resolves collision impulses. The rule-based driver
+is not collision-free: the documented 20 s example detects a contact. See
+[the mathematical contracts](docs/perception.md) and [Phase 4 results](docs/phase-4-verification.md).
+
 The checked-in `.python-version` selects Python 3.12. `uv sync` creates an isolated
 `.venv` without modifying system packages. The lockfile records development
 dependency versions. On Windows, the same uv commands work in PowerShell.
@@ -93,17 +121,50 @@ dependency versions. On Windows, the same uv commands work in PowerShell.
 Alternatively, install with pip in an existing virtual environment:
 
 ```bash
-python -m pip install -e ".[dev,render]"
+python -m pip install -e ".[dev,render,env]"
 python -m pytest
 ```
 
 The pip alternative resolves versions within the declared ranges; use uv and the
 lockfile to reproduce the recorded development environment.
 
-For core-only use, `python -m pip install -e .` installs no third-party runtime
-dependencies. Rendering tests are skipped when the optional dependency is absent.
+For core-only use, `python -m pip install -e .` installs the numerical dependencies
+without Pygame or Gymnasium. Adapter tests are skipped when their extras are absent.
 Do not install both `pygame` and `pygame-ce` in one environment; both provide the
 same import namespace. pygame-ce is used for its published Python 3.14 wheels.
+
+## Gymnasium environment
+
+```bash
+uv sync --extra dev --extra render --extra env --locked
+uv run --locked python scripts/env_demo.py --background 0 --spawn-rate 0 --output artifacts/environment.png
+```
+
+```python
+import gymnasium as gym
+
+env = gym.make("trafficgym.environments:TrafficGym/Roundabout-v0")
+observation, info = env.reset(seed=42)
+observation, reward, terminated, truncated, info = env.step(1)
+env.close()
+```
+
+Actions: 0 maintain, 1 accelerate, 2 brake, 3 strong brake. The agent controls
+acceleration; Pure Pursuit still supplies steering. Default 30/5 Hz physics/policy
+frequencies hold acceleration for six fixed ticks. Other vehicles read the same
+pre-update snapshot. No training has been performed.
+
+Observations contain float32 ego (28), neighbors (8,6), and LiDAR (32) arrays plus
+boolean neighbor/ray masks. `terminated` denotes ego success/collision/off-road;
+`truncated` denotes the external simulation horizon. The returned end observation
+is the actual final snapshot, suitable for timeout bootstrapping. Reset is required
+after either flag. Reward components and outcome details are exposed in info.
+
+Use `render_mode="rgb_array"` for offscreen uint8 RGB frames, `"human"` for a
+window, or None for headless use without Pygame. Rendering uses cached scans and
+does not consume the observation-noise RNG. The example script is a fixed
+accelerate/maintain API smoke demo, not a trained policy or scientific baseline.
+See [environment contracts](docs/environment.md) and [Phase 5 results](docs/phase-5-verification.md).
 
 ## Geometry API
 
@@ -144,8 +205,8 @@ Physics uses a fixed timestep `dt = 1 / physics_frequency`. The initial
 policy-to-physics relationship requires an integer ratio:
 `physics_steps_per_action = physics_frequency / policy_frequency`.
 At 30 Hz physics and 5 Hz policy, the configured ratio is six physics steps per
-future policy action. Policy scheduling is deferred to the environment phase;
-current feedback control is evaluated every physics tick. Rendering uses an
+policy action. The Gymnasium adapter holds acceleration for that interval;
+steering and background feedback are evaluated every physics tick. Rendering uses an
 independent wall-time accumulator and never supplies a variable integration dt.
 See [mathematical foundations](docs/geometry.md) for lane equations, tangent
 connections, projection conventions, and camera transformations.
@@ -161,10 +222,10 @@ Actual checks are recorded in the [Phase 1 report](docs/phase-1-verification.md)
 and [Phase 2 report](docs/phase-2-verification.md), with traffic results in the
 [Phase 3 report](docs/phase-3-verification.md).
 
-The vehicle model has no tire slip, reverse gear, collision/off-road detection,
+The vehicle model has no tire slip, reverse gear, collision response impulses,
 or actuator-rate limits. Manual driving may leave the road. Traffic drivers use
-heuristic car following/yielding; their collision-free operation has not been
-established. Spawn circles only prevent overlapping creation, not later crashes.
+heuristic car following/yielding and can collide. Enable monitoring to record
+events or pause. Spawn circles prevent overlapping creation, not later crashes.
 Lane connections are position- and heading-continuous, but curvature may jump.
 The generic finite-path tracker does not manage destination stopping; traffic
 extends the terminal tangent until removal at the destination. Left-hand traffic and multilane maps
@@ -182,3 +243,5 @@ Licensed under the [MIT License](LICENSE). The package name must be checked for
 conflicts before any public release; publication requires explicit approval.
 The optional, unmodified [pygame-ce dependency](https://pypi.org/project/pygame-ce/)
 is licensed under LGPL-2.1-or-later; its license is separate from TrafficGym's.
+Shapely/GEOS and NumPy retain their bundled dependency licenses; see
+[the dependency notes](docs/perception.md).

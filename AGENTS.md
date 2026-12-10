@@ -13,6 +13,11 @@
   empty modules for future phases.
 - Record reasonable engineering defaults when a decision is ambiguous.
 - Never fabricate test results, training outcomes, or benchmark measurements.
+- After completing and verifying a coherent change, commit all task-related code,
+  tests, documentation, and configuration with a descriptive English message.
+  The user has authorized local commits as the default for future work; report
+  the resulting commit hash without requesting separate permission. Keep unrelated
+  user changes separate. A commit does not approve the next development phase.
 - Do not publish, push, or release without explicit authorization. Never commit
   credentials, private data, generated environments, or experiment artifacts.
 
@@ -40,6 +45,17 @@
   together. Keep local seeded RNGs; do not mutate Python's global random stream.
 - Spawn enclosing-circle checks are conservative placement validation, not a
   substitute for the collision detection and sensor system planned for Phase 4.
+- Collision monitoring is explicit and independent of rendering. Report exact
+  translational contacts separately from conservative rotating-sweep candidates.
+  Document road tessellation error, coverage tolerance, and finite open portals.
+- Preserve normalized sensor feature ordering, float32 data, boolean missing/hit
+  masks, ego-frame conventions, and sensor-local seeded noise streams.
+- The Gymnasium adapter controls longitudinal acceleration only; steering remains
+  deterministic. Hold an action for the integer physics/policy ratio and stop
+  immediately on an ego outcome. Preserve the actual final observation.
+- Separate task termination from external time truncation. Reward event terms are
+  one-shot, rate costs scale with elapsed simulation time, and progress credit
+  must not be farmed by revisiting the same region.
 - Prefer simple, typed, testable components. Avoid premature abstractions or
   performance claims without profiling.
 - Do not implement MineGym or future phases preemptively.
@@ -47,15 +63,15 @@
 ## Verification
 
 Install the locked development environment with
-`uv sync --extra dev --extra render --locked`. The render extra is optional for
-core-only consumers; development and CI install it to exercise rendering tests.
+`uv sync --extra dev --extra render --extra env --locked`. Rendering and Gymnasium
+remain optional for core consumers; development and CI exercise both adapters.
 Run the relevant checks after every implementation:
 
 ```bash
 uv run --locked pytest
 uv run --locked ruff check .
 uv run --locked ruff format --check .
-uv run --locked mypy src tests
+uv run --locked mypy src tests scripts
 uv run --locked python -m build
 ```
 

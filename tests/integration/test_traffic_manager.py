@@ -12,7 +12,7 @@ from trafficgym.core.geometry import unit_vector
 from trafficgym.roads.roundabout import ARMS, RoundaboutConfig, build_roundabout
 from trafficgym.traffic.traffic_manager import TrafficConfig, TrafficManager
 from trafficgym.vehicles.dynamics import bicycle_step
-from trafficgym.vehicles.state import VehicleState
+from trafficgym.vehicles.state import VehicleControl, VehicleState
 from trafficgym.vehicles.vehicle import Vehicle
 
 
@@ -286,3 +286,18 @@ def test_pause_single_step_and_arrival_rate() -> None:
 def test_invalid_traffic_configuration(factory: Callable[[], object]) -> None:
     with pytest.raises(ValueError):
         factory()
+
+
+def test_control_override_keeps_other_drivers_synchronous_and_validates_ids() -> None:
+    manager = empty_manager()
+    first = manager.spawn("east", "north")
+    second = manager.spawn("north", "west")
+    assert first is not None and second is not None
+    with pytest.raises(KeyError):
+        manager.step({"missing": VehicleControl()})
+    assert manager.clock.steps == 0
+    assert manager.stats.spawned == 2
+    manager.step({first: VehicleControl(-6, 0)})
+    assert manager.vehicles[first].state.velocity == 0
+    assert manager.vehicles[second].state.velocity > 0
+    assert manager.last_completed_vehicles == {}

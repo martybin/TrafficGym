@@ -1,6 +1,9 @@
 """Optional Pygame front end for the framework-independent traffic manager."""
 
+from __future__ import annotations
+
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import pygame
 
@@ -8,6 +11,9 @@ from trafficgym.rendering.camera import Camera
 from trafficgym.rendering.renderer import BOUNDARY, RoadRenderer
 from trafficgym.rendering.vehicle import VehicleRenderer
 from trafficgym.traffic.traffic_manager import TrafficManager
+
+if TYPE_CHECKING:
+    from trafficgym.rendering.overlays import PerceptionOverlay
 
 
 def run_traffic_demo(
@@ -20,11 +26,14 @@ def run_traffic_demo(
     fps: int = 60,
     output: Path | None = None,
     show_centerlines: bool = False,
+    overlay: PerceptionOverlay | None = None,
 ) -> int:
     """Animate snapshots or render deterministic headless physics to PNG."""
     if headless:
         for _ in range(min(steps, manager.clock.config.max_steps)):
             manager.step()
+            if manager.clock.paused:
+                break
         surface = pygame.Surface((camera.width, camera.height))
         output = output or Path("artifacts/traffic.png")
         frames = frames or 1
@@ -56,6 +65,8 @@ def run_traffic_demo(
                             single_step = True
                         elif event.key == pygame.K_r:
                             manager.reset()
+                            if overlay is not None:
+                                overlay.reset()
                             elapsed = 0.0
                 if not running:
                     break
@@ -67,11 +78,15 @@ def run_traffic_demo(
                 manager.scene,
                 camera,
                 show_centerlines=show_centerlines,
-                title="TrafficGym | Phase 3: traffic and routing",
+                title="TrafficGym | Phase 4: collision and perception"
+                if overlay is not None
+                else "TrafficGym | Phase 3: traffic and routing",
                 caption="Traffic drivers | Space/P: pause | N: step | R: reset | Esc: quit",
             )
             for vehicle in manager.vehicles.values():
                 vehicles.draw(surface, vehicle, camera)
+            if overlay is not None:
+                overlay.draw(surface, camera, manager.vehicles)
             stats = manager.stats
             status = (
                 "finished"
@@ -99,6 +114,8 @@ def run_traffic_demo(
             f"Physics steps: {manager.clock.steps}; time: {manager.clock.time:.6f} s; "
             f"stats: {manager.stats}"
         )
+        if overlay is not None:
+            print(overlay.summary())
     finally:
         pygame.quit()
     return 0

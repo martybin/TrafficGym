@@ -14,9 +14,14 @@ with only a title-only README; no previous implementation or tests were present.
 - Phase 2: approved by the user on 2026-12-10; see
   [vehicle mathematics](docs/vehicle-dynamics.md) and
   [verification results](docs/phase-2-verification.md).
-- Phase 3: implemented; see [traffic mathematics](docs/traffic.md) and
-  [verification results](docs/phase-3-verification.md). Awaiting user approval.
-- Phases 4–15: not started.
+- Phase 3: approved by the user on 2026-12-10; see
+  [traffic mathematics](docs/traffic.md) and [verification results](docs/phase-3-verification.md).
+- Phase 4: approved by the user on 2026-12-10; see
+  [collision/perception mathematics](docs/perception.md) and
+  [verification results](docs/phase-4-verification.md).
+- Phase 5: implemented; see [environment contracts](docs/environment.md) and
+  [verification results](docs/phase-5-verification.md). Awaiting user approval.
+- Phases 6–15: not started.
 
 ## Phase 0 — Repository and development environment
 

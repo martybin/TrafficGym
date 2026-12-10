@@ -75,6 +75,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         "--spawn-rate", type=float, default=0.25, help="Requested arrivals per simulated second"
     )
     demo.add_argument("--random-driver-fraction", type=float, default=0.0)
+    demo.add_argument(
+        "--safety", action="store_true", help="Enable swept collision/off-road diagnostics"
+    )
+    demo.add_argument(
+        "--sensors", action="store_true", help="Enable diagnostics and real LiDAR/neighbor overlays"
+    )
+    demo.add_argument("--collision-response", choices=["report", "pause"], default="report")
+    demo.add_argument("--lidar-rays", type=_positive_integer, default=32)
+    demo.add_argument("--lidar-range", type=float, default=50.0)
+    demo.add_argument("--lidar-fov", type=float, default=360.0, help="Field of view in degrees")
+    demo.add_argument(
+        "--lidar-noise", type=float, default=0.0, help="Range noise standard deviation in meters"
+    )
     args = parser.parse_args(argv)
     try:
         scene = build_roundabout(
@@ -98,6 +111,35 @@ def main(argv: Sequence[str] | None = None) -> int:
         parser.error("--steps requires --headless and either --vehicle or --traffic")
     if args.traffic and args.vehicle is not None:
         parser.error("--traffic and --vehicle are mutually exclusive")
+    monitor = None
+    lidar_config = None
+    if args.safety or args.sensors or args.collision_response != "report":
+        if not args.traffic and args.vehicle is None:
+            parser.error("--safety/--sensors requires --vehicle or --traffic")
+        import math
+
+        from trafficgym.core.safety import SafetyConfig, SafetyMonitor
+        from trafficgym.roads.surface import RoadSurface, SurfaceConfig
+        from trafficgym.vehicles.sensors import LidarConfig
+
+        try:
+            if args.sensors:
+                lidar_config = LidarConfig(
+                    rays=args.lidar_rays,
+                    max_range=args.lidar_range,
+                    field_of_view=math.radians(args.lidar_fov),
+                    noise_std=args.lidar_noise,
+                    seed=args.seed,
+                )
+            extension = (
+                max(100.0, 2 * lidar_config.max_range) if lidar_config is not None else 100.0
+            )
+            monitor = SafetyMonitor(
+                RoadSurface(scene, SurfaceConfig(portal_extension=extension)),
+                SafetyConfig(response=args.collision_response),
+            )
+        except ValueError as error:
+            parser.error(str(error))
     if args.traffic:
         try:
             traffic = TrafficManager(
@@ -110,11 +152,21 @@ def main(argv: Sequence[str] | None = None) -> int:
                     random_driver_fraction=args.random_driver_fraction,
                 ),
                 simulation_config,
+                monitor=monitor,
             )
         except ValueError as error:
             parser.error(str(error))
         try:
             from trafficgym.rendering.traffic_demo import run_traffic_demo
+
+            overlay = None
+            if monitor is not None:
+                from trafficgym.rendering.overlays import PerceptionOverlay
+                from trafficgym.vehicles.sensors import LidarSensor
+
+                overlay = PerceptionOverlay(
+                    monitor, LidarSensor(lidar_config) if lidar_config is not None else None
+                )
         except ModuleNotFoundError as error:
             if error.name != "pygame":
                 raise
@@ -128,8 +180,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             fps=args.fps,
             output=args.output,
             show_centerlines=args.centerlines,
+            overlay=overlay,
         )
     simulation, follower = create_vehicle_demo(scene, simulation_config=simulation_config)
+    simulation.monitor = monitor
     if args.vehicle == "follow" and not 0 <= args.target_speed <= min(
         simulation.vehicle.config.max_speed, scene.config.speed_limit
     ):
@@ -140,6 +194,15 @@ def main(argv: Sequence[str] | None = None) -> int:
 
         from trafficgym.rendering.renderer import RoadRenderer
         from trafficgym.rendering.vehicle import VehicleRenderer
+
+        overlay = None
+        if monitor is not None:
+            from trafficgym.rendering.overlays import PerceptionOverlay
+            from trafficgym.vehicles.sensors import LidarSensor
+
+            overlay = PerceptionOverlay(
+                monitor, LidarSensor(lidar_config) if lidar_config is not None else None
+            )
     except ModuleNotFoundError as error:
         if error.name != "pygame":
             raise
@@ -157,6 +220,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.headless and args.vehicle is not None:
         for _ in range(min(args.steps, simulation_config.max_steps)):
             simulation.step(control_for(simulation.vehicle))
+            if simulation.clock.paused:
+                break
     output = args.output
     frame_limit = args.frames
     if args.headless:
@@ -191,6 +256,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                             single_step = True
                         elif event.key == pygame.K_r:
                             simulation.reset()
+                            if overlay is not None:
+                                overlay.reset()
                             elapsed = 0.0
                 if not running:
                     break
@@ -214,10 +281,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                     scene,
                     camera,
                     show_centerlines=args.centerlines,
-                    title=f"TrafficGym | Phase 2: {args.vehicle} control",
+                    title=f"TrafficGym | Phase 4: {args.vehicle} and perception"
+                    if overlay is not None
+                    else f"TrafficGym | Phase 2: {args.vehicle} control",
                     caption="WASD/arrows: drive | Space/P: pause | N: step | R: reset | Esc: quit",
                 )
                 vehicle_renderer.draw(surface, simulation.vehicle, camera)
+                if overlay is not None:
+                    overlay.draw(
+                        surface, camera, {simulation.vehicle.vehicle_id: simulation.vehicle}
+                    )
                 state = simulation.vehicle.state
                 status = (
                     "finished"
@@ -247,6 +320,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 f"Physics steps: {simulation.clock.steps}; time: {simulation.clock.time:.6f} s; "
                 f"position: ({state.x:.6f}, {state.y:.6f}); speed: {state.velocity:.6f} m/s"
             )
+        if overlay is not None:
+            print(overlay.summary())
     finally:
         pygame.quit()
     return 0
