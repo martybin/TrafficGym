@@ -9,7 +9,7 @@ Use English for code and repository documentation.
 Install Python 3.12 and uv, then run:
 
 ```bash
-uv sync --extra dev --extra render --extra env --extra eval --locked
+uv sync --extra dev --extra render --extra env --extra eval --extra train --locked
 uv run --locked pytest
 uv run --locked ruff check .
 uv run --locked ruff format --check .
@@ -24,6 +24,10 @@ builds and installs the wheel on Linux. Core-only installation does not require
 Pygame or Gymnasium; tests for either optional adapter skip if its extra is absent.
 The optional eval extra adds Gymnasium and Matplotlib for PNG baseline charts;
 JSON/CSV/Markdown exports need only the env extra.
+The train extra adds PyTorch and TensorBoard. Tests use CPU; CUDA is optional.
+Do not replace an existing compatible CUDA installation to run CPU tests. For
+custom PyTorch environments, install the editable package with pip without an
+upgrade request and run Python directly or use `uv run --no-sync`.
 
 When intentionally changing dependencies, update `pyproject.toml`, run
 `uv lock`, inspect the changes, and rerun checks. Do not update unrelated packages

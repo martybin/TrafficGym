@@ -3,9 +3,9 @@
 An open-source, modular, and research-oriented autonomous driving simulation
 framework for single-agent and multi-agent reinforcement learning.
 
-**Status:** Phases 0–5 are approved. Phase 6 adds matched-seed random/rule-based
-baseline evaluation and awaits approval. No learning algorithm or trained model
-is implemented yet; custom DQN training is planned for Phase 7.
+**Status:** Phases 0–6 are approved. Phase 7 adds custom DQN training, checkpoints,
+TensorBoard, and frozen matched evaluation, and awaits approval. Smoke-training
+results and limits are recorded in the Phase 7 report; PPO starts in Phase 8.
 See [ROADMAP.md](ROADMAP.md).
 
 ## Requirements
@@ -16,6 +16,7 @@ See [ROADMAP.md](ROADMAP.md).
 - Rendering uses the optional `render` extra (pygame-ce, imported as `pygame`).
 - The single-agent adapter uses the optional `env` extra (Gymnasium).
 - Baseline PNG charts use the optional `eval` extra (Gymnasium and Matplotlib).
+- DQN uses the optional `train` extra (Gymnasium, PyTorch, and TensorBoard).
 
 ## Quick start
 
@@ -30,6 +31,7 @@ Close the window or press Escape to quit. To render without a display:
 ```bash
 uv run --locked trafficgym demo --headless --output artifacts/roundabout.png
 uv run --locked trafficgym demo --headless --centerlines --road-length 45
+uv sync --extra dev --extra render --extra env --extra eval --extra train --locked
 uv run --locked pytest
 uv run --locked ruff check .
 uv run --locked ruff format --check .
@@ -122,7 +124,7 @@ dependency versions. On Windows, the same uv commands work in PowerShell.
 Alternatively, install with pip in an existing virtual environment:
 
 ```bash
-python -m pip install -e ".[dev,render,env,eval]"
+python -m pip install -e ".[dev,render,env,eval,train]"
 python -m pytest
 ```
 
@@ -153,7 +155,7 @@ env.close()
 Actions: 0 maintain, 1 accelerate, 2 brake, 3 strong brake. The agent controls
 acceleration; Pure Pursuit still supplies steering. Default 30/5 Hz physics/policy
 frequencies hold acceleration for six fixed ticks. Other vehicles read the same
-pre-update snapshot. No training has been performed.
+pre-update snapshot. This fixed script does not use a trained model.
 
 Observations contain float32 ego (28), neighbors (8,6), and LiDAR (32) arrays plus
 boolean neighbor/ray masks. `terminated` denotes ego success/collision/off-road;
@@ -182,9 +184,9 @@ uv run --locked python scripts/baseline_demo.py --policy rule-based
 uv run --locked python scripts/baseline_demo.py --policy random
 ```
 
-Add `--headless` to print the result without a window. These are fixed policies;
-there are no learned weights or training/checkpoint commands yet. DQN is Phase 7,
-PPO is Phase 8, and each requires approval of the preceding phase.
+Add `--headless` to print the result without a window. These are fixed policies.
+The saved DQN viewer and training commands are described below; PPO is Phase 8
+and requires approval of Phase 7 first.
 
 Run the measured baseline suite without opening a window:
 
@@ -206,6 +208,38 @@ All failure outcomes enter rate denominators. Successful travel times condition
 on success. Contact counts include conservative sweep candidates, with exact
 endpoint overlap counts reported separately. See [evaluation contracts](docs/evaluation.md)
 and [actual Phase 6 results](docs/phase-6-verification.md).
+
+## Train, evaluate, and view DQN
+
+```bash
+uv sync --extra dev --extra render --extra env --extra eval --extra train --locked
+uv run --locked python scripts/train_dqn.py --steps 20000 --output runs/dqn
+uv run --locked python scripts/evaluate_dqn.py --checkpoint runs/dqn/last.pt --output artifacts/dqn-evaluation
+uv run --locked python scripts/dqn_demo.py --checkpoint runs/dqn/last.pt
+uv run --locked tensorboard --logdir runs/dqn/tensorboard
+```
+
+Training is headless. The viewer controls the orange vehicle with greedy local
+observations and learned weights; steering remains Pure Pursuit. CPU is the
+default. `--device cuda` requests a working CUDA build, and `--device auto` probes
+availability. The core and fixed-policy demos do not require PyTorch. The locked
+Linux training installation may download substantial optional CUDA runtime wheels;
+no driver or system toolkit is changed. Preserve custom compatible PyTorch setups
+with pip or `uv run --no-sync` as described in the DQN guide.
+
+Choose a fresh output directory for each run. To continue a saved learner:
+
+```bash
+uv run --locked python scripts/train_dqn.py --resume runs/dqn/last.pt --steps 5000 --output runs/dqn-resumed
+```
+
+Resume restores networks, optimizer, replay, RNGs, and counters while starting a
+fresh seeded episode; it does not restore a mid-episode simulator. Training seeds
+remain separate from evaluation. Evaluations freeze the model and rerun matched
+baselines under the checkpoint's environment configuration. A smoke run verifies
+learning mechanics and produces a usable model file; it does not guarantee safe
+or superior driving. See [DQN equations and usage](docs/dqn.md) and
+[actual Phase 7 results](docs/phase-7-verification.md).
 
 ## Geometry API
 
@@ -270,13 +304,14 @@ events or pause. Spawn circles prevent overlapping creation, not later crashes.
 Lane connections are position- and heading-continuous, but curvature may jump.
 The generic finite-path tracker does not manage destination stopping; traffic
 extends the terminal tangent until removal at the destination. Left-hand traffic and multilane maps
-are deferred. No policies have been trained. Matched baseline measurements are
-recorded in the [Phase 6 report](docs/phase-6-verification.md); distributions have
-not been published.
+are deferred. Matched baseline measurements are recorded in the
+[Phase 6 report](docs/phase-6-verification.md), with DQN smoke-training and measured
+comparison results in the [Phase 7 report](docs/phase-7-verification.md).
+Distributions have not been published.
 
 A GPU being visible to the driver does not establish PyTorch
-CUDA compatibility. PyTorch installation and device selection are deferred until
-a learning phase requires them. Existing CUDA installations must be preserved.
+CUDA compatibility. The optional training adapter probes availability at runtime
+and supports explicit CPU execution. Existing CUDA installations must be preserved.
 
 The project is intended for research and education. Simulation results alone
 cannot establish real-world autonomous-driving safety.

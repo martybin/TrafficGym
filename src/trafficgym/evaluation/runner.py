@@ -2,13 +2,14 @@
 
 import hashlib
 import platform
-from collections.abc import Callable, Sequence
-from dataclasses import dataclass
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
 from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
+from typing import cast
 
 from trafficgym import __version__
-from trafficgym.agents.baselines import POLICY_NAMES, PolicyName, make_policy
+from trafficgym.agents.baselines import POLICY_NAMES, BaselinePolicy, PolicyName, make_policy
 from trafficgym.core.collision import OrientedBox, StaticObstacle, boxes_overlap
 from trafficgym.environments.config import RoundaboutEnvConfig
 from trafficgym.environments.metrics import MotionMetrics
@@ -30,7 +31,7 @@ from trafficgym.evaluation.statistics import (
 
 @dataclass(frozen=True, slots=True)
 class EpisodeResult:
-    policy: PolicyName
+    policy: str
     scenario: EvaluationScenario
     traffic_seed: int
     outcome: str
@@ -54,7 +55,7 @@ class EpisodeResult:
 
 @dataclass(frozen=True, slots=True)
 class PolicySummary:
-    policy: PolicyName
+    policy: str
     success: RateEstimate
     collision: RateEstimate
     offroad: RateEstimate
@@ -85,17 +86,20 @@ class EvaluationReport:
     episodes: tuple[EpisodeResult, ...]
     summaries: tuple[PolicySummary, ...]
     paired_rule_minus_random_return: MeanEstimate | None
+    paired_return_differences: dict[str, MeanEstimate] = field(default_factory=dict)
 
 
 def run_episode(
-    policy_name: PolicyName,
+    policy_name: str,
     scenario: EvaluationScenario,
     config: RoundaboutEnvConfig,
     *,
     render: bool = False,
     obstacles: tuple[StaticObstacle, ...] = (),
+    policy: BaselinePolicy | None = None,
 ) -> EpisodeResult:
-    policy = make_policy(policy_name, scenario.policy_seed)
+    if policy is None:
+        policy = make_policy(cast(PolicyName, policy_name), scenario.policy_seed)
     env = RoundaboutEnv(config, render_mode="human" if render else None, obstacles=obstacles)
     try:
         observation, initial_info = env.reset(
@@ -168,7 +172,7 @@ def run_episode(
         env.close()
 
 
-def summarize(policy: PolicyName, episodes: Sequence[EpisodeResult]) -> PolicySummary:
+def summarize(policy: str, episodes: Sequence[EpisodeResult]) -> PolicySummary:
     episodes = tuple(episodes)
     if not episodes or any(item.policy != policy for item in episodes):
         raise ValueError("A summary needs nonempty episodes from one policy")
@@ -212,7 +216,7 @@ def runtime_metadata() -> dict[str, str]:
         "trafficgym": __version__,
         "package_sources_sha256": digest.hexdigest(),
     }
-    for name in ("gymnasium", "numpy", "shapely", "matplotlib"):
+    for name in ("gymnasium", "numpy", "shapely", "matplotlib", "torch", "tensorboard"):
         try:
             metadata[name] = version(name)
         except PackageNotFoundError:
@@ -225,22 +229,25 @@ def evaluate(
     *,
     seeds: Sequence[int] = EVALUATION_SEEDS,
     training_seeds: Sequence[int] = TRAINING_SEEDS,
-    policies: Sequence[PolicyName] = POLICY_NAMES,
+    policies: Sequence[str] = POLICY_NAMES,
     on_episode: Callable[[EpisodeResult], None] | None = None,
+    policy_factories: Mapping[str, Callable[[int], BaselinePolicy]] | None = None,
 ) -> EvaluationReport:
     scenarios = make_scenarios(seeds, training_seeds=training_seeds)
     policies = tuple(policies)
+    factories = dict(policy_factories or {})
     if (
         not policies
         or len(set(policies)) != len(policies)
-        or any(p not in POLICY_NAMES for p in policies)
+        or any(p not in (*POLICY_NAMES, *factories) for p in policies)
     ):
         raise ValueError("Choose unique known baseline policies")
     config = config or RoundaboutEnvConfig()
     results = []
     for policy in policies:
         for scenario in scenarios:
-            episode = run_episode(policy, scenario, config)
+            custom = factories[policy](scenario.policy_seed) if policy in factories else None
+            episode = run_episode(policy, scenario, config, policy=custom)
             results.append(episode)
             if on_episode is not None:
                 on_episode(episode)
@@ -248,7 +255,7 @@ def evaluate(
         summarize(p, [item for item in results if item.policy == p]) for p in policies
     )
     paired = None
-    if set(policies) == set(POLICY_NAMES):
+    if set(POLICY_NAMES).issubset(policies):
         by_key = {(item.policy, item.scenario.seed): item for item in results}
         paired = mean_estimate(
             [
@@ -257,6 +264,18 @@ def evaluate(
                 for scenario in scenarios
             ]
         )
+    differences: dict[str, MeanEstimate] = {}
+    if "dqn" in policies:
+        by_key = {(item.policy, item.scenario.seed): item for item in results}
+        for baseline in POLICY_NAMES:
+            if baseline in policies:
+                differences[f"dqn_minus_{baseline}"] = mean_estimate(
+                    [
+                        by_key[("dqn", scene.seed)].episode_return
+                        - by_key[(baseline, scene.seed)].episode_return
+                        for scene in scenarios
+                    ]
+                )
     return EvaluationReport(
         1,
         config,
@@ -266,4 +285,5 @@ def evaluate(
         tuple(results),
         summaries,
         paired,
+        differences,
     )

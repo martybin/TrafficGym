@@ -6,6 +6,13 @@ All notable changes are documented here. Versions follow semantic versioning.
 
 ### Added
 
+- Phase 7 custom PyTorch DQN with local-observation encoding, seeded replay,
+  epsilon-greedy exploration, target network, duration-aware Bellman updates,
+  Huber loss, Adam, gradient clipping, and target synchronization.
+- Training/TensorBoard logs, portable learner checkpoints and fresh-episode
+  resume, frozen matched evaluation, and saved-policy viewing scripts.
+- Optional train dependencies with runtime CPU/CUDA selection; simulation core
+  and existing baseline interfaces remain independently usable.
 - Phase 6 random and privileged IDM/yield discrete baseline policies, stable
   held-out scenario manifests, matched evaluation, and Wilson/standard-error summaries.
 - Physics-tick motion/comfort telemetry and reward-independent yield flags in info.
@@ -55,5 +62,5 @@ All notable changes are documented here. Versions follow semantic versioning.
 - CPU-compatible Linux/Windows CI for Python 3.12–3.14.
 - Development rules, phased roadmap, contribution guide, and environment report.
 
-Phases 0–4 were approved on 2026-12-10 and Phase 5 on 2026-12-12. Phase 6 awaits user review. No release has been
+Phases 0–4 were approved on 2026-12-10 and Phases 5–6 on 2026-12-12. Phase 7 awaits user review. No release has been
 published; the foundation version remains 0.0.1.

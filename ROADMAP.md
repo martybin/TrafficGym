@@ -22,9 +22,11 @@ with only a title-only README; no previous implementation or tests were present.
 - Phase 5: approved for progression by the user's request to begin the next phase
   on 2026-12-12; see [environment contracts](docs/environment.md) and
   [verification results](docs/phase-5-verification.md).
-- Phase 6: implemented; see [evaluation protocol](docs/evaluation.md) and
-  [verification results](docs/phase-6-verification.md). Awaiting user approval.
-- Phases 7–15: not started.
+- Phase 6: approved by the user's request to proceed on 2026-12-12; see
+  [evaluation protocol](docs/evaluation.md) and [verification results](docs/phase-6-verification.md).
+- Phase 7: implemented; see [DQN mathematics and usage](docs/dqn.md) and
+  [verification results](docs/phase-7-verification.md). Awaiting user approval.
+- Phases 8–15: not started.
 
 ## Phase 0 — Repository and development environment
 

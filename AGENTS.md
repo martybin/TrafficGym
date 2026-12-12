@@ -56,6 +56,12 @@
 - Separate task termination from external time truncation. Reward event terms are
   one-shot, rate costs scale with elapsed simulation time, and progress credit
   must not be farmed by revisiting the same region.
+- DQN actors consume local observations only. Replay keeps actual final states,
+  separate termination/truncation flags, and elapsed-time discounts. Timeouts
+  bootstrap while task terminals do not. Keep replay/exploration RNGs local.
+- Checkpoints include the observation schema and learner state. Resume starts a
+  fresh scenario unless collector state is explicitly supported and verified.
+  Never tune on held-out evaluation seeds or claim smoke training proves mastery.
 - Prefer simple, typed, testable components. Avoid premature abstractions or
   performance claims without profiling.
 - Do not implement MineGym or future phases preemptively.
@@ -63,9 +69,9 @@
 ## Verification
 
 Install the locked development environment with
-`uv sync --extra dev --extra render --extra env --extra eval --locked`. Rendering,
-Gymnasium, and Matplotlib remain optional for core consumers; development and CI
-exercise the adapters and evaluation exports.
+`uv sync --extra dev --extra render --extra env --extra eval --extra train --locked`.
+Rendering, Gymnasium, Matplotlib, and learning dependencies remain optional for
+core consumers; development and CI exercise all implemented components.
 Run the relevant checks after every implementation:
 
 ```bash

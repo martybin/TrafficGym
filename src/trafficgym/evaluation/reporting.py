@@ -24,11 +24,12 @@ def _flatten(data: dict[str, Any], prefix: str = "") -> dict[str, Any]:
 
 def markdown_report(report: EvaluationReport) -> str:
     lines = [
-        "# TrafficGym matched baseline evaluation",
+        "# TrafficGym matched policy evaluation",
         "",
         "All policies use the same initial scenes and scenario seeds. All outcomes",
         "enter rate denominators. Rule-based is a privileged IDM/yield comparator",
         "quantized at policy frequency, not a sensor-only or learned policy.",
+        "A DQN entry, when present, uses only encoded local observations and greedy actions.",
         "",
         "| Policy | Success (95% Wilson CI) | Contact | Off-road | Timeout | Return (SE) "
         "| Successful travel time, s (n) |",
@@ -48,6 +49,14 @@ def markdown_report(report: EvaluationReport) -> str:
             f"{summary.collision.rate:.1%} | {summary.offroad.rate:.1%} | "
             f"{summary.timeout.rate:.1%} | "
             f"{returns.mean:.3f} ({se}) | {travel_text} |"
+        )
+    for name, estimate in report.paired_return_differences.items():
+        lines.extend(
+            [
+                "",
+                f"Paired {name} return: mean={estimate.mean}, "
+                f"SE={estimate.standard_error}, n={estimate.count}.",
+            ]
         )
     lines.extend(
         [
@@ -119,7 +128,11 @@ def _plot(report: EvaluationReport, path: Path) -> None:
     success_axis = figure.add_subplot(121)
     return_axis = figure.add_subplot(122)
     labels = [
-        "Random" if item.policy == "random" else "Rule-based\n(privileged)"
+        {
+            "random": "Random",
+            "rule-based": "Rule-based\n(privileged)",
+            "dqn": "DQN\n(local observation)",
+        }.get(item.policy, item.policy)
         for item in report.summaries
     ]
     indexes = list(range(len(labels)))
