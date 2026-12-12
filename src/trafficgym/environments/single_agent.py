@@ -14,6 +14,7 @@ from numpy.typing import NDArray
 from trafficgym.core.collision import StaticObstacle
 from trafficgym.core.safety import SafetyMonitor
 from trafficgym.environments.config import RoundaboutEnvConfig
+from trafficgym.environments.metrics import MotionMetrics
 from trafficgym.environments.observations import EGO_FEATURES, Observation, build_observation
 from trafficgym.rewards.roundabout import (
     RewardTransition,
@@ -177,6 +178,7 @@ class RoundaboutEnv(gym.Env[Observation, np.int64]):
                 RewardTransition(dt=self.config.simulation.dt), self.config.rewards
             )
         }
+        self._last_motion = MotionMetrics()
         observation = self._observation()
         info = self._info(0, False, False)
         if self.render_mode == "human":
@@ -227,6 +229,7 @@ class RoundaboutEnv(gym.Env[Observation, np.int64]):
         )
         acceleration = accelerations[int(action)]
         components = {key: 0.0 for key in self._last_components}
+        motion = MotionMetrics()
         performed = 0
         collision = offroad = False
         for _ in range(self.config.simulation.steps_per_action):
@@ -285,6 +288,15 @@ class RoundaboutEnv(gym.Env[Observation, np.int64]):
                 if next_leader is not None
                 else 0.0
             )
+            motion.observe(
+                previous.state,
+                self.ego.state,
+                self.config.simulation.dt,
+                waiting_threshold=manager.config.waiting_speed_threshold,
+                speed_limit=self.scene.config.speed_limit,
+                desired_gap=desired_gap,
+                leader=next_leader,
+            )
             parts = reward_components(
                 RewardTransition(
                     dt=self.config.simulation.dt,
@@ -317,6 +329,7 @@ class RoundaboutEnv(gym.Env[Observation, np.int64]):
             self._outcome = "timeout"
         self._done = terminated or truncated
         self._last_components = components
+        self._last_motion = motion
         reward = float(sum(components.values()))
         self._episode_reward += reward
         observation = self._observation()
@@ -341,7 +354,9 @@ class RoundaboutEnv(gym.Env[Observation, np.int64]):
             "is_success": self._outcome == "success",
             "collision": collision,
             "offroad": offroad,
+            "yield_violation": self._yield_violation_seen,
             "reward_components": dict(self._last_components),
+            "motion_metrics": self._last_motion.as_dict(),
             "episode_reward": self._episode_reward,
             "traffic_stats": asdict(self.traffic.stats),
             "contacts": tuple(asdict(contact) for contact in monitor.latest.contacts),

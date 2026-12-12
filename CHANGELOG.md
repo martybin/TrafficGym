@@ -6,6 +6,11 @@ All notable changes are documented here. Versions follow semantic versioning.
 
 ### Added
 
+- Phase 6 random and privileged IDM/yield discrete baseline policies, stable
+  held-out scenario manifests, matched evaluation, and Wilson/standard-error summaries.
+- Physics-tick motion/comfort telemetry and reward-independent yield flags in info.
+- Baseline viewing/evaluation scripts and JSON/CSV/Markdown/headless PNG exports,
+  with an optional Matplotlib evaluation extra and reproducibility metadata.
 - Phase 5 optional registered Gymnasium single-agent environment with normalized
   Dict observations, boolean masks, and four discrete longitudinal actions.
 - Seeded resets, synchronous background traffic, integer action holding, actual
@@ -50,5 +55,5 @@ All notable changes are documented here. Versions follow semantic versioning.
 - CPU-compatible Linux/Windows CI for Python 3.12–3.14.
 - Development rules, phased roadmap, contribution guide, and environment report.
 
-Phases 0–4 were approved on 2026-12-10. Phase 5 awaits user review. No release has been
+Phases 0–4 were approved on 2026-12-10 and Phase 5 on 2026-12-12. Phase 6 awaits user review. No release has been
 published; the foundation version remains 0.0.1.

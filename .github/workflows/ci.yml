@@ -23,7 +23,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - uses: astral-sh/setup-uv@v6
       - name: Install locked development dependencies
-        run: uv sync --extra dev --extra render --extra env --locked --python ${{ matrix.python }}
+        run: uv sync --extra dev --extra render --extra env --extra eval --locked --python ${{ matrix.python }}
       - name: Test headless package
         run: uv run --locked --python ${{ matrix.python }} pytest
       - name: Lint
@@ -41,7 +41,7 @@ jobs:
         with:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@v6
-      - run: uv sync --extra dev --extra render --extra env --locked
+      - run: uv sync --extra dev --extra render --extra env --extra eval --locked
       - name: Build source distribution and wheel
         run: uv run --locked python -m build
       - name: Install wheel into an isolated environment
@@ -70,3 +70,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           "${{ github.workspace }}/.wheel-test/bin/python" -I -c "import gymnasium as gym; import trafficgym.environments; from gymnasium.utils.env_checker import check_env; env=gym.make('TrafficGym/Roundabout-v0'); check_env(env.unwrapped,skip_render_check=True); env.close()"
+      - name: Evaluate installed baselines without graphics or plotting
+        working-directory: ${{ runner.temp }}
+        run: |
+          "${{ github.workspace }}/.wheel-test/bin/python" -I -c "from trafficgym.core.clock import SimulationConfig; from trafficgym.environments.config import RoundaboutEnvConfig; from trafficgym.evaluation.runner import evaluate; report=evaluate(RoundaboutEnvConfig(simulation=SimulationConfig(episode_duration=0.1)),seeds=(10000,)); assert len(report.episodes)==2 and all(e.truncated for e in report.episodes)"

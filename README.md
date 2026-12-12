@@ -3,9 +3,9 @@
 An open-source, modular, and research-oriented autonomous driving simulation
 framework for single-agent and multi-agent reinforcement learning.
 
-**Status:** Phases 0–4 are approved. Phase 5 adds an optional single-agent
-Gymnasium environment with observations, actions, rewards, and episode handling,
-and awaits approval. Learning algorithms and baseline benchmarking are not implemented.
+**Status:** Phases 0–5 are approved. Phase 6 adds matched-seed random/rule-based
+baseline evaluation and awaits approval. No learning algorithm or trained model
+is implemented yet; custom DQN training is planned for Phase 7.
 See [ROADMAP.md](ROADMAP.md).
 
 ## Requirements
@@ -15,11 +15,12 @@ See [ROADMAP.md](ROADMAP.md).
 - Numerical road-union/perception code uses NumPy and Shapely. No GPU is required.
 - Rendering uses the optional `render` extra (pygame-ce, imported as `pygame`).
 - The single-agent adapter uses the optional `env` extra (Gymnasium).
+- Baseline PNG charts use the optional `eval` extra (Gymnasium and Matplotlib).
 
 ## Quick start
 
 ```bash
-uv sync --extra dev --extra render --extra env --locked
+uv sync --extra dev --extra render --extra env --extra eval --locked
 uv run --locked python -c "import trafficgym; print(trafficgym.__version__)"
 uv run --locked trafficgym demo --scenario roundabout
 ```
@@ -89,7 +90,7 @@ counted as completed trips. See [traffic mathematics](docs/traffic.md) and
 ## Collision detection and perception
 
 ```bash
-uv sync --extra dev --extra render --extra env --locked
+uv sync --extra dev --extra render --extra env --extra eval --locked
 uv run --locked trafficgym demo --traffic --sensors --road-length 40
 uv run --locked trafficgym demo --vehicle manual --sensors
 uv run --locked trafficgym demo --traffic --safety --collision-response pause
@@ -121,7 +122,7 @@ dependency versions. On Windows, the same uv commands work in PowerShell.
 Alternatively, install with pip in an existing virtual environment:
 
 ```bash
-python -m pip install -e ".[dev,render,env]"
+python -m pip install -e ".[dev,render,env,eval]"
 python -m pytest
 ```
 
@@ -165,6 +166,46 @@ window, or None for headless use without Pygame. Rendering uses cached scans and
 does not consume the observation-noise RNG. The example script is a fixed
 accelerate/maintain API smoke demo, not a trained policy or scientific baseline.
 See [environment contracts](docs/environment.md) and [Phase 5 results](docs/phase-5-verification.md).
+
+## Viewing policies and evaluating baselines
+
+For a graphical view of the existing scripted environment demonstration:
+
+```bash
+uv run --locked python scripts/env_demo.py --render
+```
+
+To watch the discrete IDM/yield comparator or a random policy:
+
+```bash
+uv run --locked python scripts/baseline_demo.py --policy rule-based
+uv run --locked python scripts/baseline_demo.py --policy random
+```
+
+Add `--headless` to print the result without a window. These are fixed policies;
+there are no learned weights or training/checkpoint commands yet. DQN is Phase 7,
+PPO is Phase 8, and each requires approval of the preceding phase.
+
+Run the measured baseline suite without opening a window:
+
+```bash
+uv sync --extra dev --extra render --extra env --extra eval --locked
+uv run --locked python scripts/evaluate_baselines.py --output artifacts/baselines
+```
+
+Defaults compare both policies over 12 matched scenarios (24 episodes), all
+distinct-arm routes, seeds 10000–10011, 40 m access roads, 60 s episode horizons,
+and the existing background traffic. Seeds 0–9 are reserved for later training;
+overlap and duplicate evaluation seeds are rejected. The output directory contains
+results.json, episodes.csv, summary.md, and comparison.png. `--no-plot` supports
+data-only export with the env extra and no Matplotlib. The rule comparator uses
+privileged simulator state and quantizes acceleration at policy frequency;
+it is not equivalent to the unquantized per-tick background driver.
+
+All failure outcomes enter rate denominators. Successful travel times condition
+on success. Contact counts include conservative sweep candidates, with exact
+endpoint overlap counts reported separately. See [evaluation contracts](docs/evaluation.md)
+and [actual Phase 6 results](docs/phase-6-verification.md).
 
 ## Geometry API
 
@@ -229,8 +270,9 @@ events or pause. Spawn circles prevent overlapping creation, not later crashes.
 Lane connections are position- and heading-continuous, but curvature may jump.
 The generic finite-path tracker does not manage destination stopping; traffic
 extends the terminal tangent until removal at the destination. Left-hand traffic and multilane maps
-are deferred. There are no trained policies, benchmark results, or published
-distributions.
+are deferred. No policies have been trained. Matched baseline measurements are
+recorded in the [Phase 6 report](docs/phase-6-verification.md); distributions have
+not been published.
 
 A GPU being visible to the driver does not establish PyTorch
 CUDA compatibility. PyTorch installation and device selection are deferred until

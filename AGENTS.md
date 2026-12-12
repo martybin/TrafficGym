@@ -63,8 +63,9 @@
 ## Verification
 
 Install the locked development environment with
-`uv sync --extra dev --extra render --extra env --locked`. Rendering and Gymnasium
-remain optional for core consumers; development and CI exercise both adapters.
+`uv sync --extra dev --extra render --extra env --extra eval --locked`. Rendering,
+Gymnasium, and Matplotlib remain optional for core consumers; development and CI
+exercise the adapters and evaluation exports.
 Run the relevant checks after every implementation:
 
 ```bash

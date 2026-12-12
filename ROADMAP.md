@@ -19,9 +19,12 @@ with only a title-only README; no previous implementation or tests were present.
 - Phase 4: approved by the user on 2026-12-10; see
   [collision/perception mathematics](docs/perception.md) and
   [verification results](docs/phase-4-verification.md).
-- Phase 5: implemented; see [environment contracts](docs/environment.md) and
-  [verification results](docs/phase-5-verification.md). Awaiting user approval.
-- Phases 6–15: not started.
+- Phase 5: approved for progression by the user's request to begin the next phase
+  on 2026-12-12; see [environment contracts](docs/environment.md) and
+  [verification results](docs/phase-5-verification.md).
+- Phase 6: implemented; see [evaluation protocol](docs/evaluation.md) and
+  [verification results](docs/phase-6-verification.md). Awaiting user approval.
+- Phases 7–15: not started.
 
 ## Phase 0 — Repository and development environment
 

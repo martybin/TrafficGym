@@ -9,7 +9,7 @@ Use English for code and repository documentation.
 Install Python 3.12 and uv, then run:
 
 ```bash
-uv sync --extra dev --extra render --extra env --locked
+uv sync --extra dev --extra render --extra env --extra eval --locked
 uv run --locked pytest
 uv run --locked ruff check .
 uv run --locked ruff format --check .
@@ -22,6 +22,8 @@ publish them. The CI workflow runs headless checks on Linux and Windows with
 Python 3.12–3.14, including offscreen rendering and the dummy video backend, then
 builds and installs the wheel on Linux. Core-only installation does not require
 Pygame or Gymnasium; tests for either optional adapter skip if its extra is absent.
+The optional eval extra adds Gymnasium and Matplotlib for PNG baseline charts;
+JSON/CSV/Markdown exports need only the env extra.
 
 When intentionally changing dependencies, update `pyproject.toml`, run
 `uv lock`, inspect the changes, and rerun checks. Do not update unrelated packages
