@@ -9,7 +9,7 @@ Use English for code and repository documentation.
 Install Python 3.12 and uv, then run:
 
 ```bash
-uv sync --extra dev --extra render --extra env --extra eval --extra train --locked
+uv sync --extra dev --extra render --extra env --extra eval --extra train --extra compare --locked
 uv run --locked pytest
 uv run --locked ruff check .
 uv run --locked ruff format --check .
@@ -28,6 +28,8 @@ The train extra adds PyTorch and TensorBoard. Tests use CPU; CUDA is optional.
 Do not replace an existing compatible CUDA installation to run CPU tests. For
 custom PyTorch environments, install the editable package with pip without an
 upgrade request and run Python directly or use `uv run --no-sync`.
+The compare extra adds Stable-Baselines3 for the independent PPO reference.
+Custom DQN/PPO do not require SB3. Include compare for the full verification suite.
 
 When intentionally changing dependencies, update `pyproject.toml`, run
 `uv lock`, inspect the changes, and rerun checks. Do not update unrelated packages

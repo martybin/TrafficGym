@@ -29,7 +29,8 @@ def markdown_report(report: EvaluationReport) -> str:
         "All policies use the same initial scenes and scenario seeds. All outcomes",
         "enter rate denominators. Rule-based is a privileged IDM/yield comparator",
         "quantized at policy frequency, not a sensor-only or learned policy.",
-        "A DQN entry, when present, uses only encoded local observations and greedy actions.",
+        "Learned DQN/PPO entries use encoded local observations and "
+        "deterministic evaluation actions.",
         "",
         "| Policy | Success (95% Wilson CI) | Contact | Off-road | Timeout | Return (SE) "
         "| Successful travel time, s (n) |",
@@ -132,6 +133,8 @@ def _plot(report: EvaluationReport, path: Path) -> None:
             "random": "Random",
             "rule-based": "Rule-based\n(privileged)",
             "dqn": "DQN\n(local observation)",
+            "ppo": "Custom PPO\n(local)",
+            "sb3-ppo": "SB3 PPO\n(local)",
         }.get(item.policy, item.policy)
         for item in report.summaries
     ]

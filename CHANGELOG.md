@@ -6,6 +6,12 @@ All notable changes are documented here. Versions follow semantic versioning.
 
 ### Added
 
+- Phase 8 custom categorical PPO with separate actor/critic heads, owned rollouts,
+  duration-aware boundary-safe GAE, clipped policy losses, entropy/value learning,
+  KL stopping, gradient clipping, checkpoints, and fresh-episode resume.
+- Optional matched Stable-Baselines3 PPO reference, seed-scheduled encoded adapter,
+  training/viewer/evaluation scripts, and frozen paired PPO comparison reports.
+- Shared device/configuration restoration helpers retaining DQN import compatibility.
 - Phase 7 custom PyTorch DQN with local-observation encoding, seeded replay,
   epsilon-greedy exploration, target network, duration-aware Bellman updates,
   Huber loss, Adam, gradient clipping, and target synchronization.
@@ -62,5 +68,6 @@ All notable changes are documented here. Versions follow semantic versioning.
 - CPU-compatible Linux/Windows CI for Python 3.12–3.14.
 - Development rules, phased roadmap, contribution guide, and environment report.
 
-Phases 0–4 were approved on 2026-12-10 and Phases 5–6 on 2026-12-12. Phase 7 awaits user review. No release has been
+Phases 0–4 were approved on 2026-12-10, Phases 5–6 on 2026-12-12, and Phase 7 on
+2026-12-13. Phase 8 awaits user review. No release has been
 published; the foundation version remains 0.0.1.

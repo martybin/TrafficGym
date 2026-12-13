@@ -216,7 +216,15 @@ def runtime_metadata() -> dict[str, str]:
         "trafficgym": __version__,
         "package_sources_sha256": digest.hexdigest(),
     }
-    for name in ("gymnasium", "numpy", "shapely", "matplotlib", "torch", "tensorboard"):
+    for name in (
+        "gymnasium",
+        "numpy",
+        "shapely",
+        "matplotlib",
+        "torch",
+        "tensorboard",
+        "stable-baselines3",
+    ):
         try:
             metadata[name] = version(name)
         except PackageNotFoundError:
@@ -265,17 +273,26 @@ def evaluate(
             ]
         )
     differences: dict[str, MeanEstimate] = {}
-    if "dqn" in policies:
-        by_key = {(item.policy, item.scenario.seed): item for item in results}
+    by_key = {(item.policy, item.scenario.seed): item for item in results}
+    for learned in ("dqn", "ppo", "sb3-ppo"):
+        if learned not in policies:
+            continue
         for baseline in POLICY_NAMES:
             if baseline in policies:
-                differences[f"dqn_minus_{baseline}"] = mean_estimate(
+                differences[f"{learned}_minus_{baseline}"] = mean_estimate(
                     [
-                        by_key[("dqn", scene.seed)].episode_return
+                        by_key[(learned, scene.seed)].episode_return
                         - by_key[(baseline, scene.seed)].episode_return
                         for scene in scenarios
                     ]
                 )
+    if "ppo" in policies and "sb3-ppo" in policies:
+        differences["ppo_minus_sb3-ppo"] = mean_estimate(
+            [
+                by_key[("ppo", s.seed)].episode_return - by_key[("sb3-ppo", s.seed)].episode_return
+                for s in scenarios
+            ]
+        )
     return EvaluationReport(
         1,
         config,

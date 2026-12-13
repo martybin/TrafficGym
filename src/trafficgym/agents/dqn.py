@@ -16,24 +16,9 @@ from torch import Tensor, nn
 from trafficgym.environments.observations import Observation
 from trafficgym.environments.single_agent import ACTION_NAMES, RoundaboutEnv
 from trafficgym.training.config import DQNConfig
+from trafficgym.training.device import select_device as select_device
 from trafficgym.training.observations import ObservationEncoder
 from trafficgym.training.replay import ReplayBatch, ReplayBuffer
-
-
-def select_device(requested: str) -> torch.device:
-    if requested not in ("cpu", "cuda", "auto"):
-        raise ValueError("device must be cpu, cuda, or auto")
-    if requested == "cpu":
-        return torch.device("cpu")
-    try:
-        if not torch.cuda.is_available():
-            raise RuntimeError("CUDA is unavailable in this PyTorch installation")
-        torch.ones(1, device="cuda").add(1).item()
-        return torch.device("cuda")
-    except RuntimeError:
-        if requested == "cuda":
-            raise
-        return torch.device("cpu")
 
 
 class QNetwork(nn.Module):

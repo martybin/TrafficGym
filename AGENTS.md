@@ -62,6 +62,11 @@
 - Checkpoints include the observation schema and learner state. Resume starts a
   fresh scenario unless collector state is explicitly supported and verified.
   Never tune on held-out evaluation seeds or claim smoke training proves mastery.
+- PPO uses current-policy rollouts. Bootstrap timeouts from actual final states,
+  stop GAE traces at either episode flag, and keep rollout-boundary bootstrapping
+  separate from episode resets. Record old log probabilities before updates.
+- SB3 comparisons must use matched encoder, environment, training seed pool,
+  budget, and declared hyperparameters. Reject unsupported discount/horizon parity.
 - Prefer simple, typed, testable components. Avoid premature abstractions or
   performance claims without profiling.
 - Do not implement MineGym or future phases preemptively.
@@ -69,7 +74,7 @@
 ## Verification
 
 Install the locked development environment with
-`uv sync --extra dev --extra render --extra env --extra eval --extra train --locked`.
+`uv sync --extra dev --extra render --extra env --extra eval --extra train --extra compare --locked`.
 Rendering, Gymnasium, Matplotlib, and learning dependencies remain optional for
 core consumers; development and CI exercise all implemented components.
 Run the relevant checks after every implementation:

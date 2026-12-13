@@ -10,43 +10,13 @@ from typing import Any
 import torch
 
 from trafficgym.agents.dqn import DQNAgent
-from trafficgym.core.clock import SimulationConfig
-from trafficgym.core.geometry import Vec2
 from trafficgym.environments.config import RoundaboutEnvConfig
 from trafficgym.environments.single_agent import RoundaboutEnv
 from trafficgym.evaluation.runner import runtime_metadata
 from trafficgym.evaluation.scenarios import EVALUATION_SEEDS, TRAINING_SEEDS, make_scenarios
-from trafficgym.rewards.roundabout import RewardConfig
-from trafficgym.roads.roundabout import RoundaboutConfig
-from trafficgym.roads.surface import SurfaceConfig
 from trafficgym.training.config import DQNConfig
+from trafficgym.training.environment import environment_from_dict as environment_from_dict
 from trafficgym.training.observations import ObservationEncoder
-from trafficgym.vehicles.sensors import LidarConfig, NearbyConfig
-from trafficgym.vehicles.vehicle import VehicleConfig
-
-
-def environment_from_dict(data: dict[str, Any]) -> RoundaboutEnvConfig:
-    scene = dict(data["roundabout"])
-    scene["center"] = Vec2(**scene["center"])
-    return RoundaboutEnvConfig(
-        roundabout=RoundaboutConfig(**scene),
-        simulation=SimulationConfig(**data["simulation"]),
-        vehicle=VehicleConfig(**data["vehicle"]),
-        rewards=RewardConfig(**data["rewards"]),
-        nearby=NearbyConfig(**data["nearby"]),
-        lidar=LidarConfig(**data["lidar"]) if data["lidar"] is not None else None,
-        surface=SurfaceConfig(**data["surface"]),
-        **{
-            name: data[name]
-            for name in (
-                "background_vehicles",
-                "max_vehicles",
-                "spawn_rate",
-                "render_width",
-                "render_height",
-            )
-        },
-    )
 
 
 def train(

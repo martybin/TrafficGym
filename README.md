@@ -3,9 +3,9 @@
 An open-source, modular, and research-oriented autonomous driving simulation
 framework for single-agent and multi-agent reinforcement learning.
 
-**Status:** Phases 0–6 are approved. Phase 7 adds custom DQN training, checkpoints,
-TensorBoard, and frozen matched evaluation, and awaits approval. Smoke-training
-results and limits are recorded in the Phase 7 report; PPO starts in Phase 8.
+**Status:** Phases 0–7 are approved. Phase 8 adds custom PPO and a matched optional
+Stable-Baselines3 comparison and awaits approval. Actual smoke-training outcomes
+and limitations are recorded for both DQN and PPO; multi-agent work starts in Phase 9.
 See [ROADMAP.md](ROADMAP.md).
 
 ## Requirements
@@ -17,6 +17,7 @@ See [ROADMAP.md](ROADMAP.md).
 - The single-agent adapter uses the optional `env` extra (Gymnasium).
 - Baseline PNG charts use the optional `eval` extra (Gymnasium and Matplotlib).
 - DQN uses the optional `train` extra (Gymnasium, PyTorch, and TensorBoard).
+- Custom PPO uses train; the optional `compare` extra adds Stable-Baselines3.
 
 ## Quick start
 
@@ -31,7 +32,7 @@ Close the window or press Escape to quit. To render without a display:
 ```bash
 uv run --locked trafficgym demo --headless --output artifacts/roundabout.png
 uv run --locked trafficgym demo --headless --centerlines --road-length 45
-uv sync --extra dev --extra render --extra env --extra eval --extra train --locked
+uv sync --extra dev --extra render --extra env --extra eval --extra train --extra compare --locked
 uv run --locked pytest
 uv run --locked ruff check .
 uv run --locked ruff format --check .
@@ -124,7 +125,7 @@ dependency versions. On Windows, the same uv commands work in PowerShell.
 Alternatively, install with pip in an existing virtual environment:
 
 ```bash
-python -m pip install -e ".[dev,render,env,eval,train]"
+python -m pip install -e ".[dev,render,env,eval,train,compare]"
 python -m pytest
 ```
 
@@ -185,8 +186,7 @@ uv run --locked python scripts/baseline_demo.py --policy random
 ```
 
 Add `--headless` to print the result without a window. These are fixed policies.
-The saved DQN viewer and training commands are described below; PPO is Phase 8
-and requires approval of Phase 7 first.
+The saved DQN/PPO viewers and training commands are described below.
 
 Run the measured baseline suite without opening a window:
 
@@ -240,6 +240,36 @@ baselines under the checkpoint's environment configuration. A smoke run verifies
 learning mechanics and produces a usable model file; it does not guarantee safe
 or superior driving. See [DQN equations and usage](docs/dqn.md) and
 [actual Phase 7 results](docs/phase-7-verification.md).
+
+## Train, compare, and view PPO
+
+```bash
+uv sync --extra dev --extra render --extra env --extra eval --extra train --extra compare --locked
+uv run --locked python scripts/train_ppo.py --steps 5120 --output runs/ppo
+uv run --locked python scripts/train_ppo.py --implementation sb3 --steps 5120 --output runs/sb3-ppo
+uv run --locked python scripts/evaluate_ppo.py --checkpoint runs/ppo/last.pt --sb3 runs/sb3-ppo/model.zip --output artifacts/ppo-comparison
+uv run --locked python scripts/ppo_demo.py --checkpoint runs/ppo/last.pt
+uv run --locked tensorboard --logdir runs/ppo/tensorboard
+```
+
+Both fixed-budget learners use the same local encoder, environment, training seed
+schedule, network widths, and declared hyperparameters. They have independent
+initialization/sampling implementations. SB3 requires a budget divisible by the
+rollout length and a horizon aligned with policy steps for discount parity;
+custom PPO also supports partial rollouts and time-limit intervals. No simulator
+or reward changes are used to improve results. Use a new output directory.
+
+Custom checkpoint resume restores learner/RNG state and begins a fresh episode:
+
+```bash
+uv run --locked python scripts/train_ppo.py --resume runs/ppo/last.pt --steps 5120 --output runs/ppo-resumed
+```
+
+Use `--headless` for the viewer's JSON result. Omit `--sb3` for custom-only
+comparison against fixed baselines; custom PPO does not import SB3. Evaluation
+uses deterministic actions, separate scenario seeds, and all-outcome denominators.
+The smoke budget verifies implementation, not reliable driving. See
+[PPO contracts](docs/ppo.md) and [actual Phase 8 results](docs/phase-8-verification.md).
 
 ## Geometry API
 
@@ -307,6 +337,7 @@ extends the terminal tangent until removal at the destination. Left-hand traffic
 are deferred. Matched baseline measurements are recorded in the
 [Phase 6 report](docs/phase-6-verification.md), with DQN smoke-training and measured
 comparison results in the [Phase 7 report](docs/phase-7-verification.md).
+Custom/SB3 PPO measurements are in the [Phase 8 report](docs/phase-8-verification.md).
 Distributions have not been published.
 
 A GPU being visible to the driver does not establish PyTorch

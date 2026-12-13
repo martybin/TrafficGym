@@ -23,7 +23,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - uses: astral-sh/setup-uv@v6
       - name: Install locked development dependencies
-        run: uv sync --extra dev --extra render --extra env --extra eval --extra train --locked --python ${{ matrix.python }}
+        run: uv sync --extra dev --extra render --extra env --extra eval --extra train --extra compare --locked --python ${{ matrix.python }}
       - name: Test headless package
         run: uv run --locked --python ${{ matrix.python }} pytest
       - name: Lint
@@ -41,7 +41,7 @@ jobs:
         with:
           python-version: "3.12"
       - uses: astral-sh/setup-uv@v6
-      - run: uv sync --extra dev --extra render --extra env --extra eval --extra train --locked
+      - run: uv sync --extra dev --extra render --extra env --extra eval --extra train --extra compare --locked
       - name: Build source distribution and wheel
         run: uv run --locked python -m build
       - name: Install wheel into an isolated environment
@@ -80,3 +80,9 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: |
           "${{ github.workspace }}/.wheel-test/bin/python" -I -c "import tempfile; from pathlib import Path; from trafficgym.core.clock import SimulationConfig; from trafficgym.environments.config import RoundaboutEnvConfig; from trafficgym.training.config import DQNConfig; from trafficgym.training.trainer import train; from trafficgym.agents.dqn import DQNAgent; tmp=tempfile.TemporaryDirectory(); out=Path(tmp.name)/'run'; result=train(RoundaboutEnvConfig(simulation=SimulationConfig(episode_duration=0.1)),DQNConfig(hidden_sizes=(8,),batch_size=2,learning_starts=2,train_frequency=1,buffer_capacity=8),4,out,tensorboard=False); agent,_=DQNAgent.load(out/'last.pt'); assert result['updates']==3 and agent.steps==4; tmp.cleanup()"
+      - name: Install optional PPO comparison dependency
+        run: uv pip install --python .wheel-test/bin/python 'stable-baselines3>=2.9.2,<3'
+      - name: Train installed custom and SB3 PPO on CPU
+        working-directory: ${{ runner.temp }}
+        run: |
+          "${{ github.workspace }}/.wheel-test/bin/python" -I -c "import tempfile; from pathlib import Path; from trafficgym.core.clock import SimulationConfig; from trafficgym.environments.config import RoundaboutEnvConfig; from trafficgym.training.ppo_config import PPOConfig; from trafficgym.training.ppo_trainer import train_ppo; from trafficgym.training.sb3_comparison import train_sb3; tmp=tempfile.TemporaryDirectory(); root=Path(tmp.name); env=RoundaboutEnvConfig(simulation=SimulationConfig(episode_duration=0.2)); cfg=PPOConfig(hidden_sizes=(8,),rollout_steps=4,batch_size=2,epochs=1); a=train_ppo(env,cfg,4,root/'custom',tensorboard=False); b=train_sb3(env,cfg,4,root/'sb3',tensorboard=False); assert a['steps']==b['steps']==4; tmp.cleanup()"

@@ -24,9 +24,11 @@ with only a title-only README; no previous implementation or tests were present.
   [verification results](docs/phase-5-verification.md).
 - Phase 6: approved by the user's request to proceed on 2026-12-12; see
   [evaluation protocol](docs/evaluation.md) and [verification results](docs/phase-6-verification.md).
-- Phase 7: implemented; see [DQN mathematics and usage](docs/dqn.md) and
-  [verification results](docs/phase-7-verification.md). Awaiting user approval.
-- Phases 8–15: not started.
+- Phase 7: approved by the user's request to proceed on 2026-12-13; see
+  [DQN mathematics and usage](docs/dqn.md) and [verification results](docs/phase-7-verification.md).
+- Phase 8: implemented; see [PPO mathematics and usage](docs/ppo.md) and
+  [verification results](docs/phase-8-verification.md). Awaiting user approval.
+- Phases 9–15: not started.
 
 ## Phase 0 — Repository and development environment
 
